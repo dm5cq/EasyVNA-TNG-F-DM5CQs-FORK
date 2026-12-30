@@ -24,6 +24,9 @@ int  rf_diag(uint32_t nsamp, rf_diag_t *d);   /* raw sample ranges, IF offset fr
 int  rf_chip_temp_mv(void);                                              /* processor temperature sensor, mV */
 int  rf_measure_s21(cf_t *g, uint32_t nsamp, int gain);                  /* port 2 / reference (EasyVNA-TNG) */
 int  rf_measure_s21_raw(cf_t *ref, cf_t *p2, uint32_t nsamp, int gain);   /* both readings, for tests */   /* signal level, dB below full scale */
+#ifdef DT_F1
+void rf_p2_wake(void);                     /* NanoVNA-F HW 2.2: wakes PORT 2 up (a short 2 m reading) before S21 */
+#endif
 #ifdef DT_FV3
 int  rf_v3_lmx(void);                     /* 1: LMX2572-type synthesizers, 0: MAX2870-type (known after rf_init) */
 #endif

@@ -186,6 +186,7 @@ static int8_t gain_band = -1;
    own set_gain() writes only on a change and then waits 40 ms. */
 static int8_t cur_in = 3;
 static int8_t cur_extra = -1;
+static int p2_woken;              /* EasyVNA-TNG-F 1.1: PORT 2 read in the 2 m band since start-up (see rf_p2_wake) */
 #define IN_SETTLE 240u            /* 5 ms after switching the input: the maker's sweep waits 5 blocks */
 static void apply_gain(int extra_db) {
   /* EasyVNA-TNG-F r3: a fifth step above 4 x BASE_MAX (23 cm). Measured on HW 2.2 (DM5CQ, RF CHECK):
@@ -227,7 +228,7 @@ int rf_init(void) {
   tlv320aic3204_select_in3();                   /* right channel = reflection */
   if (i2s_start()) flags |= RF_ADC_RUNNING;
   rd = i2s_wr();
-  cur_freq = 0; gain_band = -1; cur_in = 3; cur_extra = -1;
+  cur_freq = 0; gain_band = -1; cur_in = 3; cur_extra = -1; p2_woken = 0;
   return flags;
 }
 
@@ -282,7 +283,28 @@ float rf_level_db(const cf_t *z, uint32_t n) {
 
 /* Transmission, port 1 -> port 2: the right channel listens to IN1 (the maker's S21 path), the left
    channel is still the reference, so both come from the same frames. */
+/* EasyVNA-TNG-F 1.1 (from DipStick DM5CQ RC7/RC8, measured on HW 2.2): PORT 2 is deaf after switching on,
+   and again after reflection readings (a calibration's OPEN / SHORT / LOAD): with the THRU cable on, it read
+   "0 of 201 points" at 900 MHz and at least 60 dB of loss on PMR446. Reading PORT 2 in the 2 m band brings it
+   back, every time. So PORT 2 is read at five points from 143 to 147 MHz before every run of PORT 2 readings
+   (an S21 sweep, the THRU / ISOLATION step), and the source goes back to where it was. About 0.2 s. */
+void rf_p2_wake(void) {
+  static const uint32_t f[5] = {143000000u, 144000000u, 145000000u, 146000000u, 147000000u};
+  cf_t r, t;
+  uint32_t back = cur_freq;
+  p2_woken = 1;
+  for (int i = 0; i < 5; i++) {
+    rf_set_freq(f[i]);
+    select_input(1, 0);
+    dead = 0;
+    i2s_acc(96, &r, &t, 0, 0);
+  }
+  select_input(3, 0);
+  if (back) rf_set_freq(back);
+}
+
 int rf_measure_s21_raw(cf_t *ref, cf_t *p2, uint32_t n, int gain) {
+  if (!p2_woken) rf_p2_wake();
   if (gain < 0) gain = 0;
   if (gain > 3) gain = 3;
   select_input(1, 6 * gain);

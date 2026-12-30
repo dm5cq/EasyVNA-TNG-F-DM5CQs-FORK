@@ -195,6 +195,13 @@ static void measure_shell21(void) {
   bool p = sweep_paused();
   sweep_pause(true);
   measure_s21_block(sh_f0, sh_f1, sh_n, sh_g21);
+#ifdef DT_F1
+  /* EasyVNA-TNG-F 1.1: PORT 2 of the NanoVNA-F is not usable above 1 GHz; send 0 there, not noise */
+  for (int i = 0; i < sh_n; i++) {
+    uint32_t f = sh_n > 1 ? sh_f0 + (uint32_t)((uint64_t)(sh_f1 - sh_f0) * (uint32_t)i / (uint32_t)(sh_n - 1)) : sh_f0;
+    if (f > 1000000000u) { sh_g21[i].re = 0; sh_g21[i].im = 0; }
+  }
+#endif
   sweep_pause(p);
   sh_have21 = true;
 }

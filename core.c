@@ -360,7 +360,15 @@ static inline gam_t cj(gam_t g) { g.im = -g.im; return g; }
 static gam_t raw_point(uint32_t f, uint32_t nsamp) {
   rf_set_freq(f);
   cf_t g;
+#ifdef DT_F1
+  /* EasyVNA-TNG-F 1.1 (from DipStick DM5CQ RC11): a reading without codec samples is taken again, up
+     to three times, instead of counting as 0 (in a calibration a 0 pulled the average a third away) */
+  int ok = 0;
+  for (int t = 0; t < 3 && !ok; t++) ok = rf_measure_s11(&g, nsamp) && isfinite(g.re) && isfinite(g.im);
+  if (!ok) { gam_t z = {0, 0}; return z; }
+#else
   if (!rf_measure_s11(&g, nsamp)) { gam_t z = {0, 0}; return z; }
+#endif
   gam_t r = {g.re, g.im};
   return r;
 }
@@ -435,7 +443,12 @@ gam_t s21_raw(uint32_t f, uint32_t nsamp) {
   rf_set_freq(f);
   cf_t g;
   gam_t r = {0, 0};
+#ifdef DT_F1
+  for (int t = 0; t < 3; t++)                      /* EasyVNA-TNG-F 1.1: as raw_point() */
+    if (rf_measure_s21(&g, nsamp, s21_gain) && isfinite(g.re) && isfinite(g.im)) { r.re = g.re; r.im = g.im; break; }
+#else
   if (rf_measure_s21(&g, nsamp, s21_gain)) { r.re = g.re; r.im = g.im; }
+#endif
   return r;
 }
 gam_t s21_point(uint32_t f, bool norm) {
@@ -449,6 +462,9 @@ gam_t s21_point(uint32_t f, bool norm) {
 }
 void measure_s21_block(uint32_t f0, uint32_t f1, int n, gam_t *out) {
   bool norm = s21_norm_valid(f0, f1);
+#ifdef DT_F1
+  rf_p2_wake();                                    /* EasyVNA-TNG-F 1.1: PORT 2 is deaf after S11 readings */
+#endif
   for (int i = 0; i < n; i++) {
     uint32_t f = n > 1 ? f0 + (uint32_t)((uint64_t)(f1 - f0) * (uint32_t)i / (uint32_t)(n - 1)) : f0;
     out[i] = s21_point(f, norm);
@@ -461,6 +477,9 @@ int s21_normalise(int which, uint32_t f0, uint32_t f1, void (*progress)(int pct)
   _Static_assert(sizeof cal_raw >= sizeof(s21slot_t), "room for the S21 work area");
   s21slot_t *wp = (s21slot_t *)(void *)cal_raw;
 #define w (*wp)
+#ifdef DT_F1
+  rf_p2_wake();                                    /* EasyVNA-TNG-F 1.1: after OPEN / SHORT / LOAD too */
+#endif
   if (which == 0) { memset(&w, 0, sizeof w); w.f0 = f0; w.f1 = f1; w.n = POINTS_MAX; w.gain = (uint16_t)s21_gain; }
   else { if (s21p()->magic != TNG_MAGIC) return -1; memcpy(&w, s21p(), sizeof w); }
   for (int i = 0; i < w.n; i++) {
@@ -547,7 +566,26 @@ void cal_measure(int std, void (*progress)(int pct)) {
     for (int i = 0; i < POINTS_MAX; i++) {
       uint32_t f = cal_lo[s] + (uint32_t)((uint64_t)(cal_hi[s] - cal_lo[s]) * (uint32_t)i / (POINTS_MAX - 1));
       gam_t g = {0, 0};
+#ifdef DT_F1
+      /* EasyVNA-TNG-F 1.1 (from DipStick DM5CQ RC11): three readings; if they agree within 3 % all three
+         are averaged, otherwise the two closest, so one disturbed reading does not end up in the calibration */
+      gam_t r[CAL_AVG];
+      for (unsigned k = 0; k < CAL_AVG; k++) r[k] = raw_point(f, NSAMP_SWEEP);
+      float d[3], m2 = 0;
+      for (unsigned k = 0; k < 3; k++) {
+        gam_t a = r[k], b = r[(k + 1) % 3];
+        d[k] = (a.re - b.re) * (a.re - b.re) + (a.im - b.im) * (a.im - b.im);
+        float q = a.re * a.re + a.im * a.im; if (q > m2) m2 = q;
+      }
+      unsigned c = d[0] <= d[1] ? (d[0] <= d[2] ? 0 : 2) : (d[1] <= d[2] ? 1 : 2);
+      if (d[0] <= 9e-4f * m2 && d[1] <= 9e-4f * m2 && d[2] <= 9e-4f * m2) {
+        for (unsigned k = 0; k < 3; k++) { g.re += r[k].re / 3; g.im += r[k].im / 3; }
+      } else {
+        g.re = (r[c].re + r[(c + 1) % 3].re) / 2; g.im = (r[c].im + r[(c + 1) % 3].im) / 2;
+      }
+#else
       for (unsigned k = 0; k < CAL_AVG; k++) { gam_t r = raw_point(f, NSAMP_SWEEP); g.re += r.re / CAL_AVG; g.im += r.im / CAL_AVG; }
+#endif
       cal_raw[std][s][i][0] = g.re; cal_raw[std][s][i][1] = g.im;
       idle_hook();
       if (progress && (++done % 20) == 0) progress(done * 100 / total);

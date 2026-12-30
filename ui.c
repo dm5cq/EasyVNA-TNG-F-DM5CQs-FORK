@@ -2024,9 +2024,10 @@ static void ant_measure(void) { if (ant_state != 1) { ant_state = 1; need_full =
    range. THRU (both ports joined by a cable) sets 0 dB; ISOLATION (loads on both ports) takes away
    what leaks inside the unit. */
 #define S21_N 101
-#ifdef DT_F1                                     /* EasyVNA-TNG-F: the original NanoVNA-F ends at 1.3 GHz */
+#ifdef DT_F1   /* EasyVNA-TNG-F 1.1: PORT 2 of the original NanoVNA-F hears nothing usable above 1 GHz (HW 2.2,
+                  DM5CQ: "0 of 201 points" from 1 to 1.3 GHz with a good THRU cable), so S21 ends at 1 GHz. */
 static const uint32_t s21_ranges[7][2] = {{1000000, 30000000}, {1000000, 60000000}, {50000000, 200000000},
-  {100000000, 500000000}, {400000000, 1000000000}, {800000000, 1300000000}, {50000, 1300000000}};
+  {100000000, 500000000}, {400000000, 1000000000}, {800000000, 1000000000}, {50000, 1000000000}};
 #else
 static const uint32_t s21_ranges[7][2] = {{1000000, 30000000}, {1000000, 60000000}, {50000000, 200000000},
   {100000000, 500000000}, {400000000, 1000000000}, {50000, 1500000000}, {50000, 3000000000u}};

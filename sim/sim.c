@@ -162,6 +162,10 @@ static int s21_true(cf_t *g, uint32_t n, int gain) {
   g->re = (float)r.re; g->im = (float)r.im;
   return 1;
 }
+#ifdef DT_F1
+int sim_p2_wakes;
+void rf_p2_wake(void) { sim_p2_wakes++; }
+#endif
 int rf_measure_s21_raw(cf_t *ref, cf_t *p2, uint32_t n, int gain) {
   cf_t g; rf_measure_s21(&g, n, gain);
   ref->re = 1000; ref->im = 0; p2->re = g.re * 1000; p2->im = g.im * 1000;

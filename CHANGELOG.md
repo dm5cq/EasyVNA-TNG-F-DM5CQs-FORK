@@ -2,6 +2,24 @@
 
 Eigene Versionsnummer des Forks; in Klammern der EasyVNA-TNG-Stand, auf dem er aufbaut.
 
+## 1.1-RC1 (TNG 0.4.9) – 30.12.2026 · Testversion
+
+Übernimmt die Messtechnik-Erkenntnisse aus dem DipStick-Fork (DipStick DM5CQ V1.0, auf HW 2.2 gemessen).
+Noch nicht auf dem Gerät geprüft.
+
+- **PORT 2 wird geweckt.** Auf HW 2.2 ist PORT 2 nach dem Einschalten und nach OPEN/SHORT/LOAD „taub“
+  (THRU-Kabel steckt, trotzdem 60 dB Verlust bzw. „0 von 201 Punkten“ bei 900 MHz). Eine kurze Messung im
+  2-m-Band (143–147 MHz) weckt ihn. Das passiert jetzt vor jedem S21-Durchlauf und vor THRU/ISO (ca. 0,2 s).
+- **S21 nur bis 1 GHz.** Über 1 GHz hört PORT 2 an diesem Gerät nichts Brauchbares. Die S21-Bereiche
+  enden bei 1 GHz (800–1000 MHz und 0,05–1000 MHz statt bis 1300 MHz). Der PC-Scan meldet über 1 GHz S21 = 0.
+  SWR/S11 an PORT 1 geht weiter bis 1,3 GHz.
+- **Messung ohne Daten wird wiederholt** (bis zu 3×), statt als 0 zu zählen. Eine 0 zog in der
+  Kalibrierung den Mittelwert um ein Drittel weg.
+- **Kalibrierung robuster:** Je Punkt 3 Messungen. Stimmen sie auf 3 % überein, wird gemittelt, sonst nur
+  das nächstliegende Paar. Ein gestörter Wert landet so nicht in der Kalibrierung.
+- Tipp aus dem DipStick-Test: **Last und THRU-Kabel zuerst mit SETUP › INFO › RF CHECK prüfen.**
+  Eine Last ohne Kontakt am Mittelstift sieht aus wie ein offener Port und verdirbt jede Kalibrierung.
+
 ## 1.0 (TNG 0.4.9) – 21.12.2026
 
 Erstes stabiles Release für den Original-NanoVNA-F, HW 2.2. Auf dem Gerät geprüft (DM5CQ):
