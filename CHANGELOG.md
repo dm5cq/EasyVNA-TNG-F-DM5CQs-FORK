@@ -2,6 +2,19 @@
 
 Eigene Versionsnummer des Forks; in Klammern der EasyVNA-TNG-Stand, auf dem er aufbaut.
 
+## 1.1-RC2 (TNG 0.4.9) – 01.01.2027 · Testversion
+
+Noch nicht auf dem Gerät geprüft.
+
+- **Kalibrier-Prüfung** (aus DipStick DM5CQ): Nach jedem Schritt prüft das Gerät, ob das richtige Teil
+  steckt. Sieht ein Schritt falsch aus, misst es ihn einmal selbst nach. Ist er dann noch falsch, zeigt es
+  in Rot z. B. „LOAD READS LIKE OPEN · CHECK PART AND CONTACT“, piept zweimal tief und bleibt bei dem Teil,
+  das falsch aussieht. Speichern geht erst, wenn alles passt. Das hätte die Last mit kaputtem Mittelstift sofort gefunden.
+- **Akku-Warnung:** Unter 15 % (ohne Ladegerät) steht oben in jedem Bildschirm rot „BATTERY LOW“, dazu zwei
+  tiefe Pieptöne, alle 5 Minuten wieder. Endet ab 20 % oder beim Laden.
+- Simulator: Kalibrier-Teile (OPEN/SHORT/LOAD) mit Messbrücken-Fehlern nachgebildet; Tests für die Last ohne
+  Kontakt und für die Akku-Warnung.
+
 ## 1.1-RC1 (TNG 0.4.9) – 30.12.2026 · Testversion
 
 Übernimmt die Messtechnik-Erkenntnisse aus dem DipStick-Fork (DipStick DM5CQ V1.0, auf HW 2.2 gemessen).

@@ -594,6 +594,49 @@ void cal_measure(int std, void (*progress)(int pct)) {
   if (progress) progress(100);
 }
 
+#ifdef DT_F1
+/* EasyVNA-TNG-F 1.1 (from DipStick DM5CQ, which judged it the same way): did the right part go on?
+   Judged from the raw readings by shape, not by size, so it holds on every band and on weak units:
+   - a real OPEN and SHORT read about equal and opposite: |o + s| is small next to |o - s|;
+   - a real LOAD sits well away from both (measured: 0.4 to 0.5 of the distance between them).
+   DM5CQ's test: a LOAD with a broken centre pin read like an OPEN and gave SWR 1.40 to 1.53 on good loads.
+   Returns -1 if it looks right, else bad * 4 + like: which standard looks wrong (STD_*), and what it
+   looks like (STD_* or 3: the OPEN and SHORT readings are the same). Needs OPEN and SHORT at least. */
+int cal_check(int just) {
+  if (!cal_have(STD_OPEN) || !cal_have(STD_SHORT)) return -1;
+  bool load = cal_have(STD_LOAD);
+  int n = 0, same = 0, s_small = 0, o_small = 0, l_open = 0, l_short = 0, es_bad = 0;
+  for (int k = 0; k < CAL_SLOTS; k++)
+    for (int i = 0; i < POINTS_MAX; i++) {
+      const float *o = cal_raw[STD_OPEN][k][i], *h = cal_raw[STD_SHORT][k][i], *l = cal_raw[STD_LOAD][k][i];
+      n++;
+      float sum2 = (o[0] + h[0]) * (o[0] + h[0]) + (o[1] + h[1]) * (o[1] + h[1]);
+      float dif2 = (o[0] - h[0]) * (o[0] - h[0]) + (o[1] - h[1]) * (o[1] - h[1]);
+      if (sum2 > 0.81f * dif2) {                          /* |o + s| > 0.9 |o - s|: not an open/short pair */
+        float mo2 = o[0] * o[0] + o[1] * o[1], ms2 = h[0] * h[0] + h[1] * h[1];
+        if (o[0] * h[0] + o[1] * h[1] > 0 && mo2 < 4 * ms2 && ms2 < 4 * mo2) same++;
+        else if (ms2 < mo2) s_small++; else o_small++;
+        continue;
+      }
+      if (!load) continue;
+      float dop = (l[0] - o[0]) * (l[0] - o[0]) + (l[1] - o[1]) * (l[1] - o[1]);
+      float dsh = (l[0] - h[0]) * (l[0] - h[0]) + (l[1] - h[1]) * (l[1] - h[1]);
+      if (dop < dsh && dop < 0.0625f * dif2) l_open++;   /* within a quarter of the way: that part again */
+      else if (dsh <= dop && dsh < 0.0625f * dif2) l_short++;
+      float a0 = o[0] - l[0], a1 = o[1] - l[1], b0 = h[0] - l[0], b1 = h[1] - l[1];
+      if ((a0 + b0) * (a0 + b0) + (a1 + b1) * (a1 + b1) > (a0 - b0) * (a0 - b0) + (a1 - b1) * (a1 - b1)) es_bad++;
+    }
+  int half = n / 2;
+  if (same > half) return (just == STD_LOAD ? STD_SHORT : just) * 4 + (just == STD_OPEN ? STD_SHORT : STD_OPEN);
+  if (s_small > half) return STD_SHORT * 4 + STD_LOAD;
+  if (o_small > half) return STD_OPEN * 4 + STD_LOAD;
+  if (l_open > half) return STD_LOAD * 4 + STD_OPEN;
+  if (l_short > half) return STD_LOAD * 4 + STD_SHORT;
+  if (es_bad > half) return STD_LOAD * 4 + 3;
+  return -1;
+}
+#endif
+
 /* Ed = load;  Es = (o' + s') / (o' - s');  Er = -(1 + Es) s'   with x' = x - Ed  (open = +1, short = -1) */
 static calslot_t work;
 int cal_finish(void) {

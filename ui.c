@@ -110,6 +110,9 @@ typedef struct { const char *label; uint8_t role; uint8_t dark; } side_t;
 static int frame_role = C_OR;                    /* the colour of the top elbow and bar */
 
 static int side_count = 5;                       /* 7 only in SETUP */
+#ifdef DT_F1
+static bool bat_low;                              /* EasyVNA-TNG-F 1.1: under 15 %, not charging */
+#endif
 static void frame(const char *title, const char *sub, const side_t *side, int active, const char *footer) {
   uint16_t top = A(frame_role);
   fill(0, 0, LCD_W, LCD_H, BG());
@@ -117,6 +120,9 @@ static void frame(const char *title, const char *sub, const side_t *side, int ac
   gfx_rbox(0, 0, 170, 104, 64, 0, 0, 0, top);
   gfx_rbox(76, 30, 94, 74, 34, 0, 0, 0, BG());
   fill(176, 0, 112, 30, top);
+#ifdef DT_F1
+  if (bat_low) { fill(176, 0, 112, 30, A(C_RE)); txt_on(232, 6, &f_18b, 1, ON(), A(C_RE), AL_CENTER, "BATTERY LOW"); }
+#endif
   gfx_rbox(446, 0, 34, 30, 0, 15, 15, 0, A(C_PE));
   txt(440, 4, &f_27, 1, TX(C_PE), AL_RIGHT, title);
   if (sub) txt(464, 44, &f_20, 1, TX(C_LA), AL_RIGHT, sub);
@@ -2230,7 +2236,15 @@ static void free_draw_data(void) {
 static int cal_step;                              /* 0 open, 1 short, 2 load, 3 finished */
 static int cal_busy_pct = -1;
 static const char *const std_name[3] = {"OPEN", "SHORT", "LOAD"};
-static void start_cal(void) { cal_reset_wizard(); cal_step = 0; cal_busy_pct = -1; sweep_pause(true); go(S_CAL); }
+#ifdef DT_F1
+static int cal_warn = -1;                         /* EasyVNA-TNG-F 1.1: cal_check() of the last step */
+#endif
+static void start_cal(void) {
+#ifdef DT_F1
+  cal_warn = -1;
+#endif
+  cal_reset_wizard(); cal_step = 0; cal_busy_pct = -1; sweep_pause(true); go(S_CAL);
+}
 static void cal_button(void) {
   char b[24];
   const char *l = cal_step >= 3 ? "SAVE " S_DOT " FINISH" : "OK " S_DOT " MEASURE";
@@ -2251,6 +2265,10 @@ static void cal_draw(void) {
   if (cal_step < 3) {
     p = sc(b, "STEP "); p = fmt_int(p, cal_step + 1); sc(p, " / 3");
     txt(100, 78, &f_27, 3, TX(C_PE), AL_LEFT, b);
+#ifdef DT_F1
+    if (cal_warn >= 0) txt(100, 124, &f_23, 1, TX(C_RE), AL_LEFT, "MEASURE AGAIN");
+    else
+#endif
     txt(100, 124, &f_23, 1, TX(C_LA), AL_LEFT, "CONNECT TO PORT 1");
     txt(464, 168, &f_56, 2, TX(C_OR), AL_RIGHT, std_name[cal_step]);
   } else {
@@ -2282,6 +2300,17 @@ static void cal_draw(void) {
     fill(x, 524, 116, 14, cal_have(k) ? A(roles[k]) : (k == cal_step ? A(C_OR) : (T->outline ? LINE() : A(C_DIM))));
   }
   cal_button();
+#ifdef DT_F1
+  if (cal_warn >= 0) {                            /* EasyVNA-TNG-F 1.1: the wrong part, or no contact */
+    int bad = cal_warn / 4, like = cal_warn % 4;
+    char w[40], *q = w;
+    if (like == 3) sc(w, "OPEN AND SHORT READ ALIKE");
+    else { q = sc(q, std_name[bad]); q = sc(q, " READS LIKE "); sc(q, std_name[like]); }
+    txt(100, 690, &f_20, 1, TX(C_RE), AL_LEFT, w);
+    txt(100, 714, &f_20, 1, TX(C_RE), AL_LEFT, "CHECK PART AND CONTACT " S_DOT " OK");
+    return;
+  }
+#endif
   txt(100, 690, &f_20, 1, TX(C_LA), AL_LEFT, "SAVED FOR ALL THREE RANGES");
   txt(100, 714, &f_20, 1, TX(C_LA), AL_LEFT, "AFTER THE LAST STEP");
 }
@@ -2297,6 +2326,18 @@ static void cal_ok(void) {
   cal_busy_pct = 0;
   cal_button();
   cal_measure(cal_step, cal_progress);
+#ifdef DT_F1
+  /* EasyVNA-TNG-F 1.1: a step that looks wrong is read once more by itself; if it still does, the
+     wizard stays on the part that looks wrong and says what it reads like (no SAVE until it is right) */
+  cal_warn = cal_check(cal_step);
+  if (cal_warn >= 0) { cal_busy_pct = 0; cal_button(); cal_measure(cal_step, cal_progress); cal_warn = cal_check(cal_step); }
+  if (cal_warn >= 0) {
+    static const uint16_t t[4] = {700, 250, 500, 400};
+    alarm_play(t, 2);
+    cal_busy_pct = -1; cal_step = cal_warn / 4; need_full = true;
+    return;
+  }
+#endif
   cal_busy_pct = -1;
   /* next standard not yet measured */
   int n = 0;
@@ -2701,6 +2742,24 @@ void ui_task(void) {
       }
     } else if (!dimmed && dim_min[dim_idx()] && t - last_input > (uint32_t)dim_min[dim_idx()] * 60000u) {
       dimmed = true; backlight_set(10 < bright_pct[bright_idx()] ? 10 : 5);
+    }
+  }
+#endif
+#ifdef DT_F1
+  /* EasyVNA-TNG-F 1.1 (from DipStick DM5CQ): battery under 15 % and not charging: "BATTERY LOW" in the
+     top bar of every screen and two low beeps, again every 5 minutes. Checked every 20 s; it must read
+     low twice in a row, so a dip while the generator runs does not set it off. Ends at 20 % or on charge. */
+  {
+    static uint32_t t_chk, t_beep; static uint8_t lows;
+    uint32_t t = now_ms();
+    if (t - t_chk >= 20000 && scr != S_SPLASH) {
+      t_chk = t;
+      int pc = bat_pct(bat_mv());
+      bool chg = bat_charging();
+      lows = (!chg && pc < 15) ? (uint8_t)(lows < 2 ? lows + 1 : 2) : 0;
+      if (!bat_low && lows >= 2) { bat_low = true; t_beep = t - 300000u; need_full = true; }
+      if (bat_low && (chg || pc >= 20)) { bat_low = false; need_full = true; }
+      if (bat_low && t - t_beep >= 300000u) { static const uint16_t b[6] = {600, 200, 0, 150, 600, 200}; alarm_play(b, 3); t_beep = t; }
     }
   }
 #endif

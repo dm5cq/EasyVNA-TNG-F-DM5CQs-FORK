@@ -13,7 +13,7 @@
 #ifdef DT_F1
 /* EasyVNA-TNG-F, the NanoVNA-F fork (DM5CQ): its own version number. TNG_VERSION stays the upstream
    one, and the shell's "version" and "easy" answers keep it, so the web app sees EasyVNA-TNG. */
-#define F1_VERSION "1.1-RC1"
+#define F1_VERSION "1.1-RC2"
 #endif
 
 #define FREQ_MIN 50000u
@@ -101,6 +101,9 @@ int  cal_any(void);                              /* bit mask of slots holding a 
 /* wizard: measure one standard in every range (blocks for a few seconds; progress 0..100 via cb) */
 void cal_measure(int std, void (*progress)(int pct));
 bool cal_have(int std);
+#ifdef DT_F1
+int  cal_check(int just);                       /* EasyVNA-TNG-F 1.1: -1 = the parts look right, else bad * 4 + like */
+#endif
 int  cal_finish(void);                           /* computes error terms, saves; 0 = ok */
 void cal_reset_wizard(void);
 

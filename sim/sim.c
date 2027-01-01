@@ -75,7 +75,8 @@ uint8_t sim_flash[FLASH2_SIZE];
 int flash2_erase(uint32_t addr, uint32_t len) { memset(sim_flash + (addr - FLASH2_BASE), 0xFF, len); return 1; }
 int flash2_write(uint32_t addr, const void *d, uint32_t len) { memcpy(sim_flash + (addr - FLASH2_BASE), d, len); return 1; }
 void bat_init(void) {}
-int bat_pin_mv(void) { return 2050; }
+int sim_bat_pin = 2050, sim_usb = 1;          /* EasyVNA-TNG-F 1.1: the low-battery test changes them */
+int bat_pin_mv(void) { return sim_bat_pin; }
 int hw_clock_init(void) { return 1; }
 void hw_gpio_init(void) {}
 void pin_mode(uint32_t p, int n, uint32_t m) {}
@@ -195,9 +196,9 @@ static int s11_true(cf_t *g, uint32_t n) {
 static int serve;
 void usb_init(void) {}
 void usb_poll(void) { if (serve) fflush(stdout); }
-bool usb_configured(void) { return true; }
+bool usb_configured(void) { return sim_usb; }
 #ifdef DT_F1
-bool usb_host_present(void) { return true; }
+bool usb_host_present(void) { return sim_usb; }
 void usb_diag(char *b) { strcpy(b, "RST 1 REQ 23 CFG 1 STALL 2 2221/0003"); }
 #endif
 int usb_read(uint8_t *b, int m) { if (!serve) return 0; int n = (int)read(0, b, (size_t)m); return n > 0 ? n : 0; }
@@ -231,7 +232,20 @@ static void sside(int i) { tap(38, 110 + 82 * i + 38); }      /* SETUP has seven
 static void tile(int i) { tap(188 + (i & 1) * 188, 204 + (i >> 1) * 188); }
 
 /* like the hardware: the receiver hands out the complex conjugate (IF = LO - signal) */
-int rf_measure_s11(cf_t *g, uint32_t n) { int r = s11_true(g, n); g->im = -g->im; return r; }
+/* EasyVNA-TNG-F 1.1: a calibration part on PORT 1 instead of the dipole (sim_std 0 OPEN, 1 SHORT, 2 LOAD,
+   -1 the dipole), seen through a bridge with some error (directivity, source match, tracking) */
+static int sim_std = -1;
+static int std_s11(cf_t *g) {
+  double f = cur_f, ph = -2 * M_PI * f * 2e-9;
+  cx gm = sim_std == 0 ? (cx){1, 0} : sim_std == 1 ? (cx){-1, 0} : (cx){0, 0};
+  cx ed = {0.08 * cos(ph * 0.7), 0.08 * sin(ph * 0.7)}, es = {0.12, 0.03}, er = {0.9 * cos(ph), 0.9 * sin(ph)};
+  cx den = {1 - (es.re * gm.re - es.im * gm.im), -(es.re * gm.im + es.im * gm.re)};
+  cx r = cdiv(cmul(er, gm), den);
+  g->re = (float)(ed.re + r.re); g->im = (float)(ed.im + r.im);
+  clk += 1;
+  return 1;
+}
+int rf_measure_s11(cf_t *g, uint32_t n) { int r = sim_std >= 0 ? std_s11(g) : s11_true(g, n); g->im = -g->im; return r; }
 int rf_measure_s21(cf_t *g, uint32_t n, int gain) { int r = s21_true(g, n, gain); g->im = -g->im; return r; }
 int main(int argc, char **argv) {
   if (argc > 1 && !strcmp(argv[1], "--serve")) {
@@ -301,9 +315,13 @@ int main(int argc, char **argv) {
   side(0);
   side(1); run_ms(200); shot("main_tools");
   tile(0); run_ms(200); shot("cal_start");
-  tap(282, 630); run_ms(300); shot("cal_after_open");
-  press(BTN_MID); run_ms(300); press(BTN_MID); run_ms(300);   /* short, load */
+  /* EasyVNA-TNG-F 1.1: a LOAD with no centre contact (reads like the OPEN) is caught, then a good one passes */
+  sim_std = 0; tap(282, 630); run_ms(300); shot("cal_after_open");
+  sim_std = 1; press(BTN_MID); run_ms(300);                     /* short */
+  sim_std = 0; press(BTN_MID); run_ms(300); shot("cal_warn_load"); /* "load" without contact */
+  sim_std = 2; press(BTN_MID); run_ms(300);                     /* a good load */
   press(BTN_MID); run_ms(300); shot("cal_saved");               /* save */
+  sim_std = -1;
   press(BTN_MID); run_ms(300);                                  /* done -> main menu */
   sim_temp_mv -= 55;                                            /* about 13 degrees warmer */
   run_ms(100000); shot("calhint_temp");
@@ -372,5 +390,11 @@ int main(int argc, char **argv) {
   tap(282, 692); run_ms(300); shot("info_rfcheck");
   sside(0);
   tile(0); run_ms(500); side(4); run_ms(200); shot("keypad");
+#ifdef DT_F1
+  /* EasyVNA-TNG-F 1.1: off USB, the cell drops to about 3.56 V (under 15 %): BATTERY LOW in the top bar */
+  side(0); run_ms(300); side(0); run_ms(300);
+  sim_usb = 0; sim_bat_pin = 1780; run_ms(150000); shot("battery_low");
+  sim_bat_pin = 2050; run_ms(150000); shot("battery_ok");
+#endif
   return 0;
 }
