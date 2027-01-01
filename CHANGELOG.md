@@ -2,6 +2,15 @@
 
 Eigene Versionsnummer des Forks; in Klammern der EasyVNA-TNG-Stand, auf dem er aufbaut.
 
+## 1.1-RC5 (TNG 0.4.9) – 01.01.2027 · Testversion
+
+Noch nicht auf dem Gerät geprüft.
+
+- **SWR-Farben wie in DipStick DM5CQ:** grün bis 1,50, blau bis 2,50, orange bis 2,99, rot ab 3,0.
+  - Die **SWR-Kurve** (HAM, FREE) ist jetzt stückweise in diesen Farben und 3 px dick (vorher einfarbig orange, 2 px).
+  - Dieselben Farben für alle SWR-Zahlen, die Balken im Mehrband-Scan, die Skala des Zeigerinstruments und den SWR-Balken.
+  - Thema AMBER: warmes Gelb statt Blau. Thema WHITE / BLACK: dunkle Töne, die auf Weiß lesbar sind.
+
 ## 1.1-RC4 (TNG 0.4.9) – 01.01.2027 · Testversion
 
 Noch nicht auf dem Gerät geprüft.

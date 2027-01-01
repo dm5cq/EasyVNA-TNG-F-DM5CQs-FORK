@@ -862,7 +862,20 @@ static char *fmt_swr(char *b, float s) {
   return fmt_float(b, s, s < 10 ? 2 : 1);
 }
 /* EasyVNA-TNG-F: an SWR below 2 ("good" in the assistant) is shown in green (DM5CQ) */
+#ifdef DT_F1
+/* EasyVNA-TNG-F 1.1 (the DipStick DM5CQ colours): green to 1.50, blue to 2.50, orange to 2.99, red from 3.0;
+   warm yellow instead of blue in AMBER, dark shades that read on white in WHITE / BLACK */
+static uint16_t swr4(float s) {
+  int k = (isnan(s) || isinf(s) || s >= 2.995f) ? 3 : s >= 2.505f ? 2 : s >= 1.505f ? 1 : 0;
+  if (T == &themes[THEME_WB]) { static const uint16_t c[4] = {RGB(0, 110, 40), RGB(0, 80, 200), RGB(190, 80, 0), RGB(200, 0, 0)}; return c[k]; }
+  static const uint16_t c[4] = {RGB(46, 224, 127), RGB(77, 163, 255), RGB(255, 158, 27), RGB(255, 64, 64)};
+  if (T == &themes[THEME_AMBER] && k == 1) return RGB(255, 224, 64);
+  return c[k];
+}
+static uint16_t swr_col(float s, uint16_t normal) { (void)normal; return swr4(s); }
+#else
 static uint16_t swr_col(float s, uint16_t normal) { return (s >= 1.0f && s < 2.0f) ? T->good : normal; }
+#endif
 static void sweep_footer(void) {
   char b[40], *p = b;
   p = sc(p, sweep_paused() ? "HOLD" : "SWEEP ");
@@ -912,6 +925,21 @@ static void plot_curve(const plot_t *pl, float (*val)(int), uint16_t c) {
     px = x; py = y;
   }
 }
+#ifdef DT_F1
+/* EasyVNA-TNG-F 1.1: the SWR curve in the SWR colours, piece by piece, 3 px (as DipStick DM5CQ) */
+static void plot_swr_curve(const plot_t *pl, float (*val)(int)) {
+  int px = 0, py = 0; float pv = 0;
+  for (int i = 0; i < sw_n; i++) {
+    float v = val(i);
+    int x = plot_x(pl, i), y = plot_y(pl, v);
+    if (i) gfx_thick_line(px, py, x, y, 3, swr4(pv > v ? v : pv));   /* the better end colours the piece */
+    px = x; py = y; pv = v;
+  }
+}
+#define PLOT_SWR(pl, f) plot_swr_curve(pl, f)
+#else
+#define PLOT_SWR(pl, f) plot_curve(pl, f, A(C_OR))
+#endif
 
 /* ================================================================== the analog SWR meter */
 /* The needle moves linearly with the reflection |G| = (SWR - 1) / (SWR + 1), like the meter of a
@@ -931,6 +959,10 @@ static void swr_meter_scale(int cx, int cy, int r) {
   fill(left, top, w, cy + 18 - top, BG());
   /* coloured scale band: good up to 1.5, fair to 2, bad beyond */
   const float a15 = met_angle(1.5f), a2 = met_angle(2.0f);
+#ifdef DT_F1
+  const float a25 = met_angle(2.5f), a3 = met_angle(3.0f);   /* EasyVNA-TNG-F 1.1: the four SWR colours */
+  (void)a2;
+#endif
   for (int y = cy - r; y <= cy; y++) {
     int run0 = -1; uint16_t runc = 0;
     for (int x = cx - r; x <= cx + r + 1; x++) {
@@ -941,7 +973,11 @@ static void swr_meter_scale(int cx, int cy, int r) {
         float a = atan2f((float)dx, (float)dy);
         if (a >= -MET_HALF * 3.14159265f / 180 && a <= MET_HALF * 3.14159265f / 180) {
           on = true;
+#ifdef DT_F1
+          c = swr4(a <= a15 ? 1.0f : a <= a25 ? 2.0f : a <= a3 ? 2.7f : 9.0f);
+#else
           c = a <= a15 ? A(C_LA) : a <= a2 ? A(C_TA) : A(C_RE);
+#endif
         }
       }
       if (on && run0 >= 0 && c == runc) continue;
@@ -988,8 +1024,12 @@ static int bar_last = -9;                         /* lit segments on screen; -9 
 static int bar_x, bar_y, bar_h;
 static uint16_t bar_col(int i, bool on) {
   float rho = (i + 0.5f) / BAR_SEG;
+#ifdef DT_F1
+  uint16_t c = swr4(rho <= 0.2f ? 1.0f : rho <= 1.5f / 3.5f ? 2.0f : rho <= 0.5f ? 2.7f : 9.0f);   /* 1.5, 2.5, 3 */
+#else
   int role = rho <= 0.2f ? C_LA : rho <= 1.0f / 3 ? C_TA : C_RE;   /* SWR 1.5 and 2 */
   uint16_t c = A(role);
+#endif
   return on ? c : (T->outline ? gfx_blend(T->line, T->bg, 3) : gfx_blend(c, T->bg, 3));
 }
 static void swr_bar_scale(int x, int y, int h) {
@@ -1094,7 +1134,7 @@ static void ham_draw_data(void) {
   static const float ticks[5] = {1, 1.5f, 2, 2.5f, 3};
   plot_t pl = {100, 400, 364, 198, 1, 3};
   plot_frame(&pl, ticks, 5, ham_lo, ham_hi);
-  plot_curve(&pl, swr_of, A(C_OR));
+  PLOT_SWR(&pl, swr_of);
   /* readouts */
   fmt_z(b, sw_g[m]); value_line(606, C_PE, "Z", b);
   p = fmt_float(b, g_rl(sw_g[m]), 1); sc(p, " DB"); value_line(648, C_TA, "RL", b);
@@ -2222,7 +2262,7 @@ static void free_draw_data(void) {
       static const float ticks[5] = {1, 2, 3, 4, 5};
       pl.lo = 1; pl.hi = 5;
       plot_frame(&pl, ticks, 5, 0, 0);
-      plot_curve(&pl, swr_of, A(C_OR));
+      PLOT_SWR(&pl, swr_of);
     } else {
       float lo = 0, hi = 0;
       for (int i = 0; i < sw_n; i++) { float r = r_of(i), x = x_of(i); if (r > hi) hi = r; if (x > hi) hi = x; if (x < lo) lo = x; }
