@@ -226,10 +226,31 @@ static int nbands(void) {
   while (n > 1 && t[n - 1].hi > FREQ_MAX) n--;      /* EasyVNA-TNG-F: bands the unit cannot reach are left out */
   return n;
 }
+#ifdef DT_F1
+/* EasyVNA-TNG-F 1.1: licence-free and other services usable in DL, OE and HB9 (IARU region 1 only),
+   after the amateur bands in the band picker and with < > in HAM; not in MULTI and the assistant.
+   Freenet: Germany only (BNetzA Vfg. 45/2025, until 30.09.2035). CB: 80 channels FM in Germany
+   (41-80 = 26.565-26.955 MHz); OE and HB9 use channels 1-40 (26.965-27.405 MHz). */
+static const band_t services_r1[] = {
+  {26565000, 27405000, "CB 80"}, {118000000, 137000000, "AIR"}, {149018750, 149118750, "FREENET"},
+  {156000000, 162050000, "MARINE"}, {433050000, 434790000, "LPD433"}, {446000000, 446200000, "PMR446"},
+  {863000000, 870000000, "LORA"}, {1080000000, 1100000000, "ADS-B"},
+};
+static int nservices(void) { return cfg.region == 2 || cfg.region == 3 ? 0 : NB(services_r1); }
+#else
+static int nservices(void) { return 0; }
+#endif
+static int nbands_all(void) { return nbands() + nservices(); }   /* amateur bands, then the services */
 static const band_t *band(int i) {
   const band_t *t = cfg.region == 2 ? bands_r2 : cfg.region == 3 ? bands_r3 : bands_r1;
-  int n = nbands();
-  return &t[((i % n) + n) % n];
+  int n = nbands(), na = nbands_all();
+  i = ((i % na) + na) % na;
+#ifdef DT_F1
+  if (i >= n) return &services_r1[i - n];
+#else
+  (void)n;
+#endif
+  return &t[i];
 }
 static int ham_zoom;
 
@@ -1095,16 +1116,18 @@ static void bands_draw(void) {
   frame("HAM", "BAND SELECT " S_DOT " 02-0741", side, -1, b);
   txt(100, 78, &f_27, 3, TX(C_PE), AL_LEFT, "CHOOSE A BAND");
   static const uint8_t roles[4] = {C_OR, C_PE, C_LA, C_BL};
-  for (int i = 0; i < nbands(); i++) {
-    int col = i % 4, row = i / 4, x = 100 + col * 93, y = 120 + row * 112;
+  int na = nbands_all(), pitch = na > 16 ? 74 : 112, th = pitch - 8;   /* EasyVNA-TNG-F 1.1: 6 rows with the services */
+  for (int i = 0; i < na; i++) {
+    int col = i % 4, row = i / 4, x = 100 + col * 93, y = 120 + row * pitch;
     const band_t *bd = band(i);
-    uint16_t c = A(roles[row % 4]);
-    gfx_rbox(x, y, 85, 104, 0, 0, 20, 0, c);
-    if (!ham_custom && i == cfg.ham_band % nbands()) gfx_rframe(x, y, 85, 104, 0, 0, 20, 0, 4, T->outline ? LINE() : RGB(255, 255, 255));
-    txt_on(x + 77, y + 50, &f_27, 1, ON(), c, AL_RIGHT, bd->name);
+    uint16_t c = A(i >= nbands() ? C_TA : roles[row % 4]);
+    gfx_rbox(x, y, 85, th, 0, 0, 20, 0, c);
+    if (!ham_custom && i == cfg.ham_band % na) gfx_rframe(x, y, 85, th, 0, 0, 20, 0, 4, T->outline ? LINE() : RGB(255, 255, 255));
+    const dt_font_t *fn = gfx_text_w(&f_27, 1, bd->name) <= 74 ? &f_27 : &f_20;
+    txt_on(x + 77, y + th - fn->height - 8, fn, 1, ON(), c, AL_RIGHT, bd->name);
     fmt_mhz(b, bd->lo, bd->lo >= 1000000000u ? 0 : 3);
-    txt_on(x + 8, y + 10, &f_14, 0, ON(), c, AL_LEFT, b);
-    hit(x, y, 85, 104, H_KEY0 + i);
+    txt_on(x + 8, y + 8, &f_14, 0, ON(), c, AL_LEFT, b);
+    hit(x, y, 85, th, H_KEY0 + i);
   }
 }
 
@@ -2400,7 +2423,7 @@ static void open_fav_or_main(void) {
   switch (cfg.fav) {
   case FAV_SINGLE: start_single(); break;
   case FAV_MULTI: start_multi(); break;
-  case FAV_HAM: cfg.ham_band = (uint8_t)(cfg.fav_param % nbands()); start_ham(); break;
+  case FAV_HAM: cfg.ham_band = (uint8_t)(cfg.fav_param % nbands_all()); start_ham(); break;
   case FAV_FREE: start_free(); break;
   case FAV_CAL: start_cal(); break;
   case FAV_ASSIST: start_assist(); break;
@@ -2635,7 +2658,7 @@ static void action(int id, bool hold) {
     break;
   case S_BANDS:
     if (id == H_SIDE0) { scr = S_HAM; need_full = true; }
-    else if (id >= H_KEY0 && id < H_KEY0 + nbands()) { cfg.ham_band = (uint8_t)(id - H_KEY0); ham_custom = 0; cfg_save(); ham_range(); scr = S_HAM; need_full = true; }
+    else if (id >= H_KEY0 && id < H_KEY0 + nbands_all()) { cfg.ham_band = (uint8_t)(id - H_KEY0); ham_custom = 0; cfg_save(); ham_range(); scr = S_HAM; need_full = true; }
     break;
   case S_HAM:
     if (id == H_BANDS) { scr = S_BANDS; need_full = true; break; }
@@ -2649,7 +2672,7 @@ static void action(int id, bool hold) {
       if (ham_custom) {                          /* 11 m: its neighbours are 12 m and 10 m */
         for (int k = 0; k < nbands(); k++) if (band(k)->lo == (up ? 28000000u : 24890000u)) cfg.ham_band = (uint8_t)k;
         ham_custom = 0;
-      } else cfg.ham_band = (uint8_t)((cfg.ham_band + (up ? 1 : nbands() - 1)) % nbands());
+      } else cfg.ham_band = (uint8_t)((cfg.ham_band + (up ? 1 : nbands_all() - 1)) % nbands_all());
       ham_range(); need_full = true;
     }
     else if (id == H_SIDE0 + 3) { ham_zoom ^= 1; ham_range(); need_full = true; }

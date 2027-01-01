@@ -13,7 +13,7 @@
 #ifdef DT_F1
 /* EasyVNA-TNG-F, the NanoVNA-F fork (DM5CQ): its own version number. TNG_VERSION stays the upstream
    one, and the shell's "version" and "easy" answers keep it, so the web app sees EasyVNA-TNG. */
-#define F1_VERSION "1.1-RC3"
+#define F1_VERSION "1.1-RC4"
 #endif
 
 #define FREQ_MIN 50000u

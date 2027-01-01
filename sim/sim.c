@@ -291,9 +291,19 @@ int main(int argc, char **argv) {
   tap(282, 220); run_ms(2500); shot("ham_bar");
   tap(282, 220); run_ms(300);
   tap(282, 220); run_ms(2500);
+#ifdef DT_F1
+  const int bp = 74;                              /* EasyVNA-TNG-F 1.1: 6 rows of tiles with the services */
+#else
+  const int bp = 112;
+#endif
   tap(404, 86); run_ms(300); shot("ham_bands");
-  tap(100 + 1 * 93 + 40, 120 + 1 * 112 + 50); run_ms(2500); shot("ham_20m");
+  tap(100 + 1 * 93 + 40, 120 + 1 * bp + 30); run_ms(2500); shot("ham_20m");
   side(2); run_ms(2500); shot("ham_30m");
+#ifdef DT_F1
+  tap(404, 86); run_ms(300);                      /* PMR446: tile 21 (row 5, column 0) */
+  tap(100 + 0 * 93 + 40, 120 + 5 * bp + 30); run_ms(2500); shot("ham_pmr446");
+  tap(404, 86); run_ms(300); shot("ham_bands_pmr446");
+#endif
   side(0);
   tile(3); run_ms(3000); shot("free_swr");
   side(2); run_ms(3000); shot("free_smith");

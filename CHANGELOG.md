@@ -2,6 +2,26 @@
 
 Eigene Versionsnummer des Forks; in Klammern der EasyVNA-TNG-Stand, auf dem er aufbaut.
 
+## 1.1-RC4 (TNG 0.4.9) – 01.01.2027 · Testversion
+
+Noch nicht auf dem Gerät geprüft.
+
+- **Neue Bänder für DL, OE und HB9** (nur bei IARU-Region 1). Sie stehen in der Bandauswahl nach den
+  Amateurfunkbändern (gelbe Kacheln) und sind mit < > im HAM-Bildschirm erreichbar. Nicht im Mehrband-Scan.
+
+  | Name | Frequenz | Hinweis |
+  |---|---|---|
+  | CB 80 | 26,565–27,405 MHz | 80 Kanäle FM in DL; OE und HB9: Kanal 1–40 (26,965–27,405 MHz) |
+  | AIR | 118–137 MHz | Flugfunk |
+  | FREENET | 149,01875–149,11875 MHz | nur Deutschland (BNetzA Vfg. 45/2025, gültig bis 30.09.2035) |
+  | MARINE | 156,000–162,050 MHz | See- und Binnenschifffahrtsfunk, mit AIS |
+  | LPD433 | 433,050–434,790 MHz | LPD, 69 Kanäle; auch LoRa/Meshtastic 433 |
+  | PMR446 | 446,0–446,2 MHz | analog und digital |
+  | LORA | 863–870 MHz | SRD-Band: MeshCore (869,618 MHz), Meshtastic (869,525 MHz), LoRaWAN |
+  | ADS-B | 1080–1100 MHz | Empfangsantennen für 1090 MHz (nur SWR, PORT 2 geht nur bis 1 GHz) |
+
+- Bandauswahl: mit den Diensten 6 Reihen kleinere Kacheln; lange Namen in kleinerer Schrift.
+
 ## 1.1-RC3 (TNG 0.4.9) – 01.01.2027 · Testversion (Sicherheits- und Stabilitätsprüfung)
 
 Code-Prüfung von USB, Shell, Flash, Speicher und den neuen Funktionen. Noch nicht auf dem Gerät geprüft.
