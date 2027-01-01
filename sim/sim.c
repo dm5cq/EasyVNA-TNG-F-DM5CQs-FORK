@@ -303,6 +303,7 @@ int main(int argc, char **argv) {
   tap(404, 86); run_ms(300);                      /* PMR446: tile 21 (row 5, column 0) */
   tap(100 + 0 * 93 + 40, 120 + 5 * bp + 30); run_ms(2500); shot("ham_pmr446");
   tap(404, 86); run_ms(300); shot("ham_bands_pmr446");
+  tap(100 + 0 * 93 + 40, 120 + 1 * bp + 30); run_ms(2500);   /* back to 30 m, where the old sequence goes on */
 #endif
   side(0);
   tile(3); run_ms(3000); shot("free_swr");
