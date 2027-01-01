@@ -52,6 +52,15 @@ static uint32_t parse_freq(const char *s) {
   return (uint32_t)v;
 }
 
+/* EasyVNA-TNG-F 1.1: both ends inside the unit's range, start below stop */
+static void sh_limits(void) {
+  if (sh_f0 < FREQ_MIN) sh_f0 = FREQ_MIN;
+  if (sh_f0 > FREQ_MAX) sh_f0 = FREQ_MAX;
+  if (sh_f1 < FREQ_MIN) sh_f1 = FREQ_MIN;
+  if (sh_f1 > FREQ_MAX) sh_f1 = FREQ_MAX;
+  if (sh_f1 < sh_f0) { uint32_t t = sh_f0; sh_f0 = sh_f1; sh_f1 = t; }
+}
+
 /* ---- screen copy for the PC (Web App, EasyVNA Desktop) ---- */
 /* Find out how the panel hands pixels back: draw four known pixels in the top left corner, read
    them back raw, and see which way of unpacking gives them again. The screen is drawn anew after. */
@@ -150,7 +159,7 @@ static void cmd_ecapb(int argc, char *argv[]) {
   int y0 = argc > 2 ? atoi(argv[2]) : 0, n = argc > 3 ? atoi(argv[3]) : LCD_H;
   if (y0 < 0) y0 = 0;
   if (y0 > LCD_H) y0 = LCD_H;
-  if (n < 0 || y0 + n > LCD_H) n = LCD_H - y0;
+  if (n < 0 || n > LCD_H - y0) n = LCD_H - y0;   /* EasyVNA-TNG-F 1.1: no int overflow with a huge n */
   char b[12];
   fmt_int(b, fr); out(b);
   if (y0 == 0 && argc > 1 && argv[1][0] != '-' && (uint16_t)atoi(argv[1]) == fr) { out(" 0\r\n"); return; }
@@ -239,8 +248,7 @@ static void run(char *argv[], int argc) {
     if (argc >= 4) sh_n = atoi(argv[3]);
     if (sh_n < 1) sh_n = 1;
     if (sh_n > POINTS_MAX) sh_n = POINTS_MAX;
-    if (sh_f0 < FREQ_MIN) sh_f0 = FREQ_MIN;
-    if (sh_f1 > FREQ_MAX) sh_f1 = FREQ_MAX;
+    sh_limits();
     sh_have = false;
   } else if (!strcmp(c, "frequencies")) {
     print_freqs();
@@ -260,6 +268,7 @@ static void run(char *argv[], int argc) {
     int mask = argc > 4 ? atoi(argv[4]) : 0;
     if (sh_n < 1) sh_n = 1;
     if (sh_n > POINTS_MAX) sh_n = POINTS_MAX;
+    sh_limits();                                   /* EasyVNA-TNG-F 1.1: scan had no range check */
     measure_shell();
     if (mask & 4) measure_shell21();
     for (int i = 0; mask && i < sh_n; i++) {
@@ -305,7 +314,10 @@ static void run(char *argv[], int argc) {
   } else if (!strcmp(c, "etap")) {
     if (argc < 3) { out("usage: etap x y [ms]\r\n"); return; }
     int x = atoi(argv[1]), y = atoi(argv[2]), ms = argc > 3 ? atoi(argv[3]) : 100;
+    x = x < 0 ? 0 : x >= LCD_W ? LCD_W - 1 : x;   /* EasyVNA-TNG-F 1.1: stay on the screen */
+    y = y < 0 ? 0 : y >= LCD_H ? LCD_H - 1 : y;
     if (ms < 40) ms = 40;
+    if (ms > 10000) ms = 10000;
     input_inject(EV_TOUCH_DOWN, x, y, (uint32_t)ms);
     if (ms >= 2000) { input_inject(EV_TOUCH_HOLD, x, y, 2000); input_inject(EV_TOUCH_UP, x, y, 0xFFFFFFFFu); }
     else input_inject(EV_TOUCH_UP, x, y, (uint32_t)ms);

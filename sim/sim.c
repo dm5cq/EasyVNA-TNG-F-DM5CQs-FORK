@@ -319,6 +319,8 @@ int main(int argc, char **argv) {
   sim_std = 0; tap(282, 630); run_ms(300); shot("cal_after_open");
   sim_std = 1; press(BTN_MID); run_ms(300);                     /* short */
   sim_std = 0; press(BTN_MID); run_ms(300); shot("cal_warn_load"); /* "load" without contact */
+  press(BTN_MID); run_ms(300); shot("cal_warn_save_anyway");     /* the same again: SAVE is offered */
+  tap(282, 256 + 2 * 64 + 27); run_ms(300);                     /* back to the LOAD row */
   sim_std = 2; press(BTN_MID); run_ms(300);                     /* a good load */
   press(BTN_MID); run_ms(300); shot("cal_saved");               /* save */
   sim_std = -1;

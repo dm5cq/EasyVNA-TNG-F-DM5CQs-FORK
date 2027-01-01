@@ -2,6 +2,20 @@
 
 Eigene Versionsnummer des Forks; in Klammern der EasyVNA-TNG-Stand, auf dem er aufbaut.
 
+## 1.1-RC3 (TNG 0.4.9) – 01.01.2027 · Testversion (Sicherheits- und Stabilitätsprüfung)
+
+Code-Prüfung von USB, Shell, Flash, Speicher und den neuen Funktionen. Noch nicht auf dem Gerät geprüft.
+
+- **Shell `scan`:** prüfte Start und Stopp nicht. Jetzt wie `sweep`: beide in 50 kHz–1,3 GHz, Start unter Stopp (sonst getauscht).
+- **Shell `ecapb`:** eine riesige Zeilenzahl konnte in der Rechnung überlaufen und Zeilen außerhalb des Bildschirms lesen. Behoben.
+- **Shell `etap`:** Koordinaten auf den Bildschirm begrenzt, Haltezeit höchstens 10 s.
+- **Tote Codec-Verbindung:** Nach 5 fehlgeschlagenen Punkten in Folge keine Wiederholungen mehr. Sonst hätte eine Kalibrierung mit defektem Codec bis zu 5 Minuten hängen können.
+- **Kalibrier-Prüfung:** Kommt dieselbe Warnung zweimal (Teil neu gemessen), wird SAVE angeboten („SAVE ANYWAY? ONLY IF SURE“).
+  So sperrt eine Fehlmeldung bei ungewöhnlichen Teilen das Gerät nicht. Nie, wenn OPEN und SHORT gleich aussehen.
+- Geprüft und in Ordnung: USB-Puffer und Deskriptoren (alle Längen begrenzt), Flash-Schreiben (nur im Datenbereich
+  0x0803C000–0x08047000, Bootloader und Original-Einstellungen unberührt), Stack (größte Funktion 264 Byte, ~13 KB frei),
+  Frequenzen (rf_set_freq begrenzt selbst auf 50 kHz–1,35 GHz).
+
 ## 1.1-RC2 (TNG 0.4.9) – 01.01.2027 · Testversion
 
 Noch nicht auf dem Gerät geprüft.

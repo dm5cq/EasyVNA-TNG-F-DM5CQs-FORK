@@ -363,8 +363,12 @@ static gam_t raw_point(uint32_t f, uint32_t nsamp) {
 #ifdef DT_F1
   /* EasyVNA-TNG-F 1.1 (from DipStick DM5CQ RC11): a reading without codec samples is taken again, up
      to three times, instead of counting as 0 (in a calibration a 0 pulled the average a third away) */
+  /* after five failed points in a row the codec is taken as stopped: no more retries, so a dead
+     codec cannot stretch a calibration from about 2 to 5 minutes (each failure waits 60 ms) */
+  static uint8_t fails;
   int ok = 0;
-  for (int t = 0; t < 3 && !ok; t++) ok = rf_measure_s11(&g, nsamp) && isfinite(g.re) && isfinite(g.im);
+  for (int t = 0; t < (fails >= 5 ? 1 : 3) && !ok; t++) ok = rf_measure_s11(&g, nsamp) && isfinite(g.re) && isfinite(g.im);
+  fails = ok ? 0 : (uint8_t)(fails < 5 ? fails + 1 : 5);
   if (!ok) { gam_t z = {0, 0}; return z; }
 #else
   if (!rf_measure_s11(&g, nsamp)) { gam_t z = {0, 0}; return z; }
@@ -444,8 +448,11 @@ gam_t s21_raw(uint32_t f, uint32_t nsamp) {
   cf_t g;
   gam_t r = {0, 0};
 #ifdef DT_F1
-  for (int t = 0; t < 3; t++)                      /* EasyVNA-TNG-F 1.1: as raw_point() */
-    if (rf_measure_s21(&g, nsamp, s21_gain) && isfinite(g.re) && isfinite(g.im)) { r.re = g.re; r.im = g.im; break; }
+  static uint8_t fails;                            /* EasyVNA-TNG-F 1.1: as raw_point() */
+  int ok = 0;
+  for (int t = 0; t < (fails >= 5 ? 1 : 3) && !ok; t++)
+    if (rf_measure_s21(&g, nsamp, s21_gain) && isfinite(g.re) && isfinite(g.im)) { r.re = g.re; r.im = g.im; ok = 1; }
+  fails = ok ? 0 : (uint8_t)(fails < 5 ? fails + 1 : 5);
 #else
   if (rf_measure_s21(&g, nsamp, s21_gain)) { r.re = g.re; r.im = g.im; }
 #endif

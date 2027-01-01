@@ -2238,10 +2238,11 @@ static int cal_busy_pct = -1;
 static const char *const std_name[3] = {"OPEN", "SHORT", "LOAD"};
 #ifdef DT_F1
 static int cal_warn = -1;                         /* EasyVNA-TNG-F 1.1: cal_check() of the last step */
+static int cal_warn_last = -1;                    /* the warning before: the same one twice unlocks SAVE */
 #endif
 static void start_cal(void) {
 #ifdef DT_F1
-  cal_warn = -1;
+  cal_warn = cal_warn_last = -1;
 #endif
   cal_reset_wizard(); cal_step = 0; cal_busy_pct = -1; sweep_pause(true); go(S_CAL);
 }
@@ -2307,7 +2308,7 @@ static void cal_draw(void) {
     if (like == 3) sc(w, "OPEN AND SHORT READ ALIKE");
     else { q = sc(q, std_name[bad]); q = sc(q, " READS LIKE "); sc(q, std_name[like]); }
     txt(100, 690, &f_20, 1, TX(C_RE), AL_LEFT, w);
-    txt(100, 714, &f_20, 1, TX(C_RE), AL_LEFT, "CHECK PART AND CONTACT " S_DOT " OK");
+    txt(100, 714, &f_20, 1, TX(C_RE), AL_LEFT, cal_step >= 3 ? "SAVE ANYWAY? ONLY IF SURE" : "CHECK PART AND CONTACT " S_DOT " OK");
     return;
   }
 #endif
@@ -2319,6 +2320,9 @@ static void cal_ok(void) {
   if (cal_step >= 3) {
     int e = cal_finish();
     cal_step = e ? 3 : 4;
+#ifdef DT_F1
+    if (!e) cal_warn = cal_warn_last = -1;
+#endif
     if (e) toast("FLASH ERROR");
     need_full = true;
     return;
@@ -2335,8 +2339,13 @@ static void cal_ok(void) {
     static const uint16_t t[4] = {700, 250, 500, 400};
     alarm_play(t, 2);
     cal_busy_pct = -1; cal_step = cal_warn / 4; need_full = true;
+    /* the same warning again after measuring that part anew: maybe an unusual part or unit, so SAVE is
+       offered (the warning stays on screen); never when OPEN and SHORT read alike, that calibration is useless */
+    if (cal_warn == cal_warn_last && cal_warn % 4 != 3 && cal_have(0) && cal_have(1) && cal_have(2)) cal_step = 3;
+    cal_warn_last = cal_warn;
     return;
   }
+  cal_warn_last = -1;
 #endif
   cal_busy_pct = -1;
   /* next standard not yet measured */
