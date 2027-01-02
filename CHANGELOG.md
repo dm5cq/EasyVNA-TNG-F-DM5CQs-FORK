@@ -2,6 +2,13 @@
 
 Eigene Versionsnummer des Forks; in Klammern der EasyVNA-TNG-Stand, auf dem er aufbaut.
 
+## 1.1-RC6 (TNG 0.4.9) – 02.01.2027 · Testversion
+
+- **Eigene Versionsnummer:** Startbild und INFO zeigen nur noch „EasyVNA-TNG-F 1.1“, dazu „FORK BASED ON OE4JHW“
+  und „BY DM5CQ / OE8KKS“. Danksagung „TNX OE4JHW FOR EASYVNA-TNG!“ bei den Credits, neu „PORT 2, CAL CHECK: DIPSTICK DM5CQ“.
+- Über USB meldet sich das Gerät weiter als „EasyVNA-TNG 0.4.9“ (daran erkennen Web-App und EasyVNA Desktop das Gerät),
+  die zweite Zeile nennt EasyVNA-TNG-F mit eigener Nummer.
+
 ## 1.1-RC5 (TNG 0.4.9) – 01.01.2027 · Testversion
 
 Noch nicht auf dem Gerät geprüft.

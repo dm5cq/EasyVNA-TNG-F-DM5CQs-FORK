@@ -313,7 +313,7 @@ static void splash_draw(void) {
   seal(282, 286);
   txt(282, 548, &f_56, 6, TX(C_OR), AL_CENTER, "EASYVNA");
 #ifdef DT_F1
-  txt(282, 608, &f_20, 3, TX(C_LA), AL_CENTER, "TNG-F " F1_VERSION " " S_DOT " TNG " TNG_VERSION);
+  txt(282, 608, &f_20, 3, TX(C_LA), AL_CENTER, "TNG-F " F1_VERSION " " S_DOT " BASED ON OE4JHW");
 #else
   txt(282, 608, &f_20, 3, TX(C_LA), AL_CENTER, "TNG " TNG_VERSION_SHORT);
 #endif
@@ -746,8 +746,9 @@ static void setup_draw(void) {
     txt(100, y, &f_34, 3, TX(C_OR), AL_LEFT, "EASYVNA-TNG " TNG_VERSION); y += 50;
 #endif
 #if defined(DT_F1)
-    txt(100, y, &f_20, 1, TX(C_TA), AL_LEFT, "TNX OE4JHW FOR EASYVNA-TNG!"); y += 30;
-    txt(100, y, &f_20, 1, TX(C_LA), AL_LEFT, "BASED ON EASYVNA-TNG " TNG_VERSION " " S_DOT " PORT DM5CQ"); y += 30;
+    /* EasyVNA-TNG-F 1.1: a fork with its own version number, by DM5CQ; EasyVNA-TNG is OE4JHW's */
+    txt(100, y, &f_20, 1, TX(C_TA), AL_LEFT, "FORK BASED ON OE4JHW"); y += 30;
+    txt(100, y, &f_20, 1, TX(C_LA), AL_LEFT, "BY DM5CQ / OE8KKS"); y += 30;
     txt(100, y, &f_20, 1, TX(C_LA), AL_LEFT, "NANOVNA-F (DEEPELEC) " S_DOT " STM32F103 " S_DOT " HW 2.2"); y += 30;
 #elif defined(DT_FV2_REVC)
     txt(100, y, &f_20, 1, TX(C_LA), AL_LEFT, "FIRMWARE BY OE4JHW"); y += 30;
@@ -783,7 +784,9 @@ static void setup_draw(void) {
     if (!info_rf) {
       txt(100, y, &f_20, 1, TX(C_PE), AL_LEFT, "CAL MATHS: NANOVNA-D BY DISLORD, EDY555"); y += 28;
 #ifdef DT_F1
+      txt(100, y, &f_20, 1, TX(C_TA), AL_LEFT, "TNX OE4JHW FOR EASYVNA-TNG!"); y += 28;
       txt(100, y, &f_20, 1, TX(C_PE), AL_LEFT, "NANOVNA-F: DIPSTICK, BH5HNU / DEEPELEC"); y += 28;
+      txt(100, y, &f_20, 1, TX(C_PE), AL_LEFT, "PORT 2, CAL CHECK: DIPSTICK DM5CQ"); y += 28;
 #endif
       txt(100, y, &f_20, 1, TX(C_PE), AL_LEFT, "FONT: ANTONIO (SIL OFL 1.1)"); y += 28;
       txt(100, y, &f_20, 1, TX(C_PE), AL_LEFT, "LICENSE: GPL V3 OR LATER");
